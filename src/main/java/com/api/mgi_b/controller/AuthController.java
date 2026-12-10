@@ -15,6 +15,7 @@ import com.api.mgi_b.service.EmailService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -241,17 +242,17 @@ public class AuthController {
 
     @PostMapping("/restablecer-password")
     public ResponseEntity<MensajeResponse> restablecerPassword(
-            @RequestBody RestablecerRequest body,
+            @Valid @RequestBody RestablecerRequest body,
             HttpServletRequest httpReq) {
 
-        Usuario usuario = usuarioRepository.findByTokenRecuperacion(body.getToken())
+        Usuario usuario = usuarioRepository.findByTokenRecuperacion(body.getToken().trim())
                 .orElseThrow(() -> new RuntimeException("Token de recuperación inválido"));
 
         if (usuario.getTokenExpiracion() == null || usuario.getTokenExpiracion().isBefore(LocalDateTime.now())) {
             throw new RuntimeException("El token de recuperación ha expirado");
         }
 
-        usuario.setPasswordHash(passwordEncoder.encode(body.getNuevaPassword()));
+        usuario.setPasswordHash(passwordEncoder.encode(body.getNuevaPassword().trim()));
         usuario.setTokenRecuperacion(null);
         usuario.setTokenExpiracion(null);
         usuario.setRequiereCambioPassword(false);
@@ -282,6 +283,15 @@ public class AuthController {
     @Data
     public static class RestablecerRequest {
         private String token;
+        private String nuevaPassword;
+    }
+
+    @Data
+    public static class RestablecerReques {
+        @NotBlank(message = "El token es obligatorio")
+        private String token;
+
+        @NotBlank(message = "La nueva contraseña no puede estar vacía")
         private String nuevaPassword;
     }
 }
