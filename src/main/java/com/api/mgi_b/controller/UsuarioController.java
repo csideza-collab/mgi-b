@@ -92,7 +92,9 @@ public class UsuarioController {
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
         boolean activo = body.get("estado");
         u.setEstado(activo);
+        if (u.getEmpleado() != null){
         u.getEmpleado().setEstado(activo);
+        }
         usuarioRepository.save(u);
 
         Usuario admin = usuarioRepository.findByCorreoAndEstadoTrue(auth.getName()).orElse(null);

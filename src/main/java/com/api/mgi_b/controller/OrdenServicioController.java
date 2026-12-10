@@ -16,6 +16,7 @@ import com.api.mgi_b.repository.SeguimientoOrdenServicioRepository;
 import com.api.mgi_b.repository.ServicioRepository;
 import com.api.mgi_b.repository.UsuarioRepository;
 import com.api.mgi_b.service.AuditoriaService;
+import com.api.mgi_b.service.EmailService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.Builder;
 import lombok.Data;
@@ -50,6 +51,7 @@ public class OrdenServicioController {
     private final EmpleadoRepository empleadoRepository;
     private final UsuarioRepository usuarioRepository;
     private final AuditoriaService auditoriaService;
+    private final EmailService emailService;
 
     @GetMapping
     public List<OrdenServicioResponse> listar() {
@@ -213,6 +215,21 @@ public class OrdenServicioController {
 
         ordenServicioRepository.save(orden);
 
+        if (estadoSeg == SeguimientoOrdenServicio.EstadoSeguimiento.TERMINADA
+                && orden.getCliente().getCorreo() != null
+                && !orden.getCliente().getCorreo().isBlank()) {
+            try {
+                emailService.enviarNotificacionFinServicio(
+                        orden.getCliente().getCorreo(),
+                        orden.getCliente().getRazonSocialNombre(),
+                        orden.getNumeroOrden(),
+                        orden.getServicio().getNombre()
+                );
+            } catch (Exception ignored) {
+                // No revertir el cierre de la orden si falla el envío externo
+            }
+        }
+
         SeguimientoOrdenServicio seg = seguimientoRepository.save(SeguimientoOrdenServicio.builder()
                 .ordenServicio(orden)
                 .usuario(usuario)
@@ -271,6 +288,17 @@ public class OrdenServicioController {
                 httpReq);
 
         return ResponseEntity.ok(toResponse(orden));
+    }
+
+    @GetMapping("/mis-ordenes")
+    public List<OrdenServicioResponse> listarMisOrdenes(Authentication auth) {
+        Cliente cliente = clienteRepository.findByCorreo(auth.getName())
+                .orElseThrow(() -> new RuntimeException("Perfil de cliente no encontrado"));
+
+        return ordenServicioRepository.findByClienteOrderByFechaProgramadaInicioDesc(cliente)
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     private OrdenServicioResponse toResponse(OrdenServicio o) {

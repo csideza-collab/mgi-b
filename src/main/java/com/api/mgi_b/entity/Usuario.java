@@ -19,7 +19,7 @@ public class Usuario {
     private Long idUsuario;
 
     @OneToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "id_empleado", nullable = false, unique = true)
+    @JoinColumn(name = "id_empleado", nullable = true, unique = true)
     private Empleado empleado;
 
     @ManyToOne(fetch = FetchType.EAGER)
@@ -54,4 +54,6 @@ public class Usuario {
 
     @Column(name = "fecha_creacion", insertable = false, updatable = false)
     private LocalDateTime fechaCreacion;
+
+
 }

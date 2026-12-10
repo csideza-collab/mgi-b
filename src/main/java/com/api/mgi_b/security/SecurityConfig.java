@@ -42,6 +42,9 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/servicios/**", "/api/equipos/**").authenticated()
+                        .requestMatchers("/api/solicitudes/mis-solicitudes", "/api/solicitudes/cliente").authenticated()
+                        .requestMatchers("/api/ordenes/mis-ordenes", "/api/ordenes/*/conformidad").authenticated()
                         .requestMatchers("/api/usuarios/**", "/api/bitacora/**").hasAnyRole("ADMINISTRADOR", "GERENCIA")
                         .requestMatchers(HttpMethod.PUT, "/api/ventas/*/anular").hasRole("ADMINISTRADOR")
                         .anyRequest().authenticated()

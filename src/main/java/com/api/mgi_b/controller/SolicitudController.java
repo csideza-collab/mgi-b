@@ -94,6 +94,62 @@ public class SolicitudController {
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(nueva));
     }
 
+    @GetMapping("/mis-solicitudes")
+    public List<SolicitudResponse> listarMisSolicitudes(Authentication auth) {
+        Cliente cliente = clienteRepository.findByCorreo(auth.getName())
+                .orElseThrow(() -> new RuntimeException("Perfil de cliente no encontrado"));
+
+        return solicitudRepository.findByClienteOrderByFechaSolicitudDesc(cliente)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @PostMapping("/cliente")
+    @Transactional
+    public ResponseEntity<SolicitudResponse> registrarDesdeCliente(
+            @RequestBody SolicitudClienteRequest req,
+            Authentication auth,
+            HttpServletRequest httpReq) {
+
+        Cliente cliente = clienteRepository.findByCorreo(auth.getName())
+                .orElseThrow(() -> new RuntimeException("Perfil de cliente no encontrado"));
+
+        Servicio servicio = null;
+        if (req.getIdServicioPrincipal() != null) {
+            servicio = servicioRepository.findById(req.getIdServicioPrincipal())
+                    .orElseThrow(() -> new RuntimeException("Servicio principal no encontrado"));
+        }
+
+        Usuario usuario = usuarioRepository.findByCorreoAndEstadoTrue(auth.getName())
+                .orElseThrow(() -> new RuntimeException("Usuario no autenticado"));
+
+        long correlativo = solicitudRepository.count() + 1;
+        String codigo = String.format("SOL-%04d", correlativo);
+
+        Solicitud nueva = solicitudRepository.save(Solicitud.builder()
+                .codigoSolicitud(codigo)
+                .cliente(cliente)
+                .usuarioRegistro(usuario)
+                .servicioPrincipal(servicio)
+                .tipoSolicitud(req.getTipoSolicitud() != null
+                        ? req.getTipoSolicitud()
+                        : Solicitud.TipoSolicitud.SERVICIO_TECNICO)
+                .descripcionRequerimiento(req.getDescripcionRequerimiento())
+                .estado(Solicitud.EstadoSolicitud.PENDIENTE)
+                .build());
+
+        auditoriaService.registrar(
+                usuario,
+                BitacoraAuditoria.AccionAuditoria.INSERT,
+                "solicitud",
+                nueva.getIdSolicitud().toString(),
+                "Solicitud " + codigo + " registrada por cliente " + cliente.getRazonSocialNombre(),
+                httpReq);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(nueva));
+    }
+
     @PutMapping("/{id}/estado")
     @Transactional
     public ResponseEntity<SolicitudResponse> cambiarEstado(
@@ -169,5 +225,12 @@ public class SolicitudController {
         private LocalDateTime fechaSolicitud;
         private Solicitud.EstadoSolicitud estado;
         private String registradoPor;
+    }
+
+    @Data
+    public static class SolicitudClienteRequest {
+        private Long idServicioPrincipal;
+        private Solicitud.TipoSolicitud tipoSolicitud;
+        private String descripcionRequerimiento;
     }
 }

@@ -8,4 +8,6 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByCorreoAndEstadoTrue(String correo);
     Optional<Usuario> findByTokenRecuperacion(String tokenRecuperacion);
     boolean existsByCorreo(String correo);
+
+    Optional<Object> findByCorreo(String correo);
 }
